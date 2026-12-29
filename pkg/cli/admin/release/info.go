@@ -945,6 +945,8 @@ func (o *InfoOptions) retrieveReleaseImages(release *ReleaseInfo, verifier image
 		FileDir:         o.FileDir,
 		SecurityOptions: o.SecurityOptions,
 		ParallelOptions: o.ParallelOptions,
+		ICSPFile:        o.ICSPFile,
+		IDMSFile:        o.IDMSFile,
 		ManifestListCallback: func(from string, list *manifestlist.DeserializedManifestList, all map[digest.Digest]distribution.Manifest) (map[digest.Digest]distribution.Manifest, error) {
 			filtered := make(map[digest.Digest]distribution.Manifest)
 			for _, manifest := range list.Manifests {
