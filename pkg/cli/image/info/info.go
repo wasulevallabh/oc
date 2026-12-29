@@ -373,6 +373,11 @@ type ImageRetriever struct {
 	FileDir         string
 	SecurityOptions imagemanifest.SecurityOptions
 	ParallelOptions imagemanifest.ParallelOptions
+	// ICSPFile and IDMSFile, if set, are used to find alternate locations for
+	// the images being retrieved. The explicit strategies are used so mirrors
+	// are attempted before the original source.
+	ICSPFile string
+	IDMSFile string
 	// ImageMetadataCallback is invoked once per image retrieved, and may be called in parallel if
 	// MaxPerRegistry is set higher than 1. If err is passed image is nil. If an error is returned
 	// execution will stop.
@@ -399,6 +404,23 @@ func (o *ImageRetriever) Images(ctx context.Context, refs map[string]imagesource
 	fromContext, err := o.SecurityOptions.Context()
 	if err != nil {
 		return nil, err
+	}
+	if len(o.ICSPFile) > 0 && len(o.IDMSFile) > 0 {
+		return nil, fmt.Errorf("icsp-file and idms-file are mutually exclusive")
+	}
+	if len(o.ICSPFile) > 0 || len(o.IDMSFile) > 0 {
+		// WithAlternateBlobSourceStrategy mutates its receiver. SecurityOptions.Context
+		// may return a caller-provided CachedContext, so apply the strategy to a
+		// copy to avoid leaking this retriever's policy into unrelated callers.
+		contextCopy := fromContext.Copy()
+		contextCopy.RequestModifiers = fromContext.RequestModifiers
+		fromContext = contextCopy
+	}
+	if len(o.ICSPFile) > 0 {
+		fromContext = fromContext.WithAlternateBlobSourceStrategy(strategy.NewICSPExplicitStrategy(o.ICSPFile))
+	}
+	if len(o.IDMSFile) > 0 {
+		fromContext = fromContext.WithAlternateBlobSourceStrategy(strategy.NewIDMSExplicitStrategy(o.IDMSFile))
 	}
 	fromOptions := &imagesource.Options{
 		FileDir:         o.FileDir,
